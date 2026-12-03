@@ -74,6 +74,18 @@ export default [
     description: 'Cookie Policy for Markt Commerce. Last updated: May 03, 2026',
     content: 'pages/cookie-policy/content.html',
   },
+  {
+    slug: 'shipping-policy',
+    title: 'Shipping Policy',
+    description: 'How orders on Markt are prepared and delivered by independent vendors through third-party delivery partners. Last updated: December 03, 2026',
+    content: 'pages/shipping-policy/content.html',
+  },
+  {
+    slug: 'returns-policy',
+    title: 'Returns Policy',
+    description: 'How returns, cancellations, refunds and disputes are handled on Markt. Last updated: December 03, 2026',
+    content: 'pages/returns-policy/content.html',
+  },
   comingSoon('download-app', 'Download App'),
   comingSoon('discover', 'Discover'),
   comingSoon('live-selling', 'Live Selling'),
