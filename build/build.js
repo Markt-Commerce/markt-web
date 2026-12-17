@@ -9,6 +9,16 @@ const ROOT = path.resolve(__dirname, '..');
 const SITE = path.join(ROOT, 'site');
 const DIST = path.join(ROOT, 'dist');
 
+// The delivery-partner (rider) Android app. /rider-app redirects straight to
+// the current build's APK so a partner can install it from one short link.
+// Deliberately NOT a page in pages.config.js: it stays out of the nav and the
+// sitemap, and carries noindex, so it isn't a public download -- only partners
+// given the link reach it, and the app is useless without a Markt-issued
+// account anyway. Update this to the new artifact URL each time the rider app
+// is rebuilt (`eas build:list --platform android` -> applicationArchiveUrl).
+const RIDER_APP_APK =
+  'https://expo.dev/artifacts/eas/O10R5i1cD2OXAbktLV37JxIErz9CtTtAhHW6JbLRD5Y.apk';
+
 function escapeAttr(str) {
   return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 }
@@ -138,6 +148,45 @@ function buildPages() {
   fs.writeFileSync(path.join(DIST, '404.html'), notFoundHtml);
 }
 
+// A tiny standalone page that forwards to the APK. Written directly (like
+// 404.html) rather than through the page system so it carries no nav, no
+// sitemap entry and a noindex tag. The meta refresh covers browsers that run
+// no JS; the script covers the rest and starts the download immediately; the
+// link is the manual fallback if both are blocked.
+function buildRiderAppRedirect() {
+  const apk = escapeAttr(RIDER_APP_APK);
+  const html = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta http-equiv="refresh" content="0; url=${apk}" />
+    <title>Download the Markt Delivery app</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #fff; color: #18181b; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+      .card { max-width: 420px; }
+      h1 { font-size: 1.25rem; margin: 0 0 8px; }
+      p { color: #52525b; line-height: 1.5; margin: 0 0 20px; }
+      a.btn { display: inline-block; background: #E94C2A; color: #fff; text-decoration: none; font-weight: 700; padding: 12px 22px; border-radius: 999px; }
+      code { background: #f4f4f5; padding: 2px 6px; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Markt Delivery Partner app</h1>
+      <p>Your download should start automatically. If it doesn't, tap the button below. After it downloads, open the file to install &mdash; you may need to allow installs from your browser.</p>
+      <a class="btn" href="${apk}">Download the app</a>
+    </div>
+    <script>window.location.replace(${JSON.stringify(RIDER_APP_APK)});</script>
+  </body>
+</html>
+`;
+  const dir = path.join(DIST, 'rider-app');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'index.html'), html);
+}
+
 function copyAssets() {
   fs.cpSync(path.join(SITE, 'assets/img'), path.join(DIST, 'assets/img'), { recursive: true });
   fs.cpSync(path.join(SITE, 'assets/js'), path.join(DIST, 'assets/js'), { recursive: true });
@@ -168,8 +217,9 @@ Sitemap: ${siteUrl}/sitemap.xml
 }
 
 buildPages();
+buildRiderAppRedirect();
 copyAssets();
 buildCss();
 buildSeoFiles();
 
-console.log(`Built ${pages.length + 1} pages into ${path.relative(ROOT, DIST)}/`);
+console.log(`Built ${pages.length + 1} pages (+ /rider-app redirect) into ${path.relative(ROOT, DIST)}/`);
