@@ -3,3 +3,6 @@
 /dist
 /skillui-output
 /.firebase
+# Rider APK is staged here by the publish script, not committed (large, and
+# changes every release).
+/site/rider-app/*.apk

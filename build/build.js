@@ -9,15 +9,19 @@ const ROOT = path.resolve(__dirname, '..');
 const SITE = path.join(ROOT, 'site');
 const DIST = path.join(ROOT, 'dist');
 
-// The delivery-partner (rider) Android app. /rider-app redirects straight to
-// the current build's APK so a partner can install it from one short link.
-// Deliberately NOT a page in pages.config.js: it stays out of the nav and the
-// sitemap, and carries noindex, so it isn't a public download -- only partners
-// given the link reach it, and the app is useless without a Markt-issued
-// account anyway. Update this to the new artifact URL each time the rider app
-// is rebuilt (`eas build:list --platform android` -> applicationArchiveUrl).
-const RIDER_APP_APK =
-  'https://expo.dev/artifacts/eas/O10R5i1cD2OXAbktLV37JxIErz9CtTtAhHW6JbLRD5Y.apk';
+// The delivery-partner (rider) Android app. /rider-app serves the APK from
+// this same site (app.apk, next to the page) and starts the download, so a
+// partner can install it from one short link. Deliberately NOT a page in
+// pages.config.js: it stays out of the nav and the sitemap, and carries
+// noindex, so it isn't a public download -- only partners given the link reach
+// it, and the app is useless without a Markt-issued account anyway.
+//
+// The APK is large and changes every release, so it is not committed. It is
+// staged at site/rider-app/app.apk (git-ignored) and copied into dist here;
+// the publish script in the rider-app repo (markt_logistics) stages it, builds
+// and deploys. A build without a staged APK still succeeds -- it just warns.
+const RIDER_APK_SRC = path.join(SITE, 'rider-app', 'app.apk');
+const RIDER_APK_NAME = 'app.apk';
 
 function escapeAttr(str) {
   return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
@@ -148,20 +152,20 @@ function buildPages() {
   fs.writeFileSync(path.join(DIST, '404.html'), notFoundHtml);
 }
 
-// A tiny standalone page that forwards to the APK. Written directly (like
+// A tiny standalone page that starts the APK download. Written directly (like
 // 404.html) rather than through the page system so it carries no nav, no
 // sitemap entry and a noindex tag. The meta refresh covers browsers that run
 // no JS; the script covers the rest and starts the download immediately; the
-// link is the manual fallback if both are blocked.
+// link is the manual fallback if both are blocked. It points to app.apk in
+// the same folder, which is copied in below when one is staged.
 function buildRiderAppRedirect() {
-  const apk = escapeAttr(RIDER_APP_APK);
   const html = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta http-equiv="refresh" content="0; url=${apk}" />
+    <meta http-equiv="refresh" content="0; url=${RIDER_APK_NAME}" />
     <title>Download the Markt Delivery app</title>
     <style>
       body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #fff; color: #18181b; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; }
@@ -169,22 +173,34 @@ function buildRiderAppRedirect() {
       h1 { font-size: 1.25rem; margin: 0 0 8px; }
       p { color: #52525b; line-height: 1.5; margin: 0 0 20px; }
       a.btn { display: inline-block; background: #E94C2A; color: #fff; text-decoration: none; font-weight: 700; padding: 12px 22px; border-radius: 999px; }
-      code { background: #f4f4f5; padding: 2px 6px; border-radius: 6px; }
     </style>
   </head>
   <body>
     <div class="card">
       <h1>Markt Delivery Partner app</h1>
       <p>Your download should start automatically. If it doesn't, tap the button below. After it downloads, open the file to install &mdash; you may need to allow installs from your browser.</p>
-      <a class="btn" href="${apk}">Download the app</a>
+      <a class="btn" href="${RIDER_APK_NAME}">Download the app</a>
     </div>
-    <script>window.location.replace(${JSON.stringify(RIDER_APP_APK)});</script>
+    <script>window.location.replace(${JSON.stringify(RIDER_APK_NAME)});</script>
   </body>
 </html>
 `;
   const dir = path.join(DIST, 'rider-app');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'index.html'), html);
+
+  // Serve the APK from the same folder. Not committed (large, changes every
+  // release); staged by the publish script. Without it the page still builds
+  // -- the download link just 404s until a build is staged and deployed.
+  if (fs.existsSync(RIDER_APK_SRC)) {
+    fs.copyFileSync(RIDER_APK_SRC, path.join(dir, RIDER_APK_NAME));
+    const mb = (fs.statSync(RIDER_APK_SRC).size / (1024 * 1024)).toFixed(1);
+    console.log(`  /rider-app: bundled ${RIDER_APK_NAME} (${mb} MB)`);
+  } else {
+    console.warn(
+      `  /rider-app: no APK staged at site/rider-app/${RIDER_APK_NAME} -- the download will 404 until one is staged (see markt_logistics \`npm run publish:rider-app\`).`
+    );
+  }
 }
 
 function copyAssets() {
